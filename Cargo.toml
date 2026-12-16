@@ -1,6 +1,6 @@
 [package]
 name = "treetop-core"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 rust-version = "1.93.1"
 autobenches = false
@@ -31,13 +31,13 @@ include = [
 arc-swap = "1.9.5"
 # Keep this exact: `BuildInfo::cedar_version` reports the directly linked version.
 cedar-policy = "=4.15.0"
-jiff = { version = "1.0.3", default-features = false, features = ["std"] }
-sha2 = "0.11.2"
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+sha2 = "0.11.3"
 regex = "1.13.2"
-serde = { version = "1.0.229", features = ["derive", "rc"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive", "rc"] }
+serde_json = "1.0.157"
 thiserror = "2.0.21"
-tracing = "0.1.44"
+tracing = "0.1.45"
 utoipa = "6.0.0"
 
 [features]
@@ -52,9 +52,9 @@ bench-internal = []
 
 [dev-dependencies]
 criterion = "0.8.2"
-gungraun = "0.20.0"
+gungraun = "0.20.1"
 insta = { version = "1.49.0", features = ["json", "serde", "redactions"] }
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "fmt"] }
 serial_test = "4.0.1"
 yare = "3.0.0"
 # Shrinking and reproducible adversarial input generation; never linked at runtime.

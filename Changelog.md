@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-16
+
+### Changed
+
+- Update Jiff to 1.1.1, SHA-2 to 0.11.3, Serde to 1.0.230, serde_json to
+  1.0.157 and tracing to 0.1.45. Cedar remains pinned to 4.15.0.
+- Refresh the lockfile, tracing-subscriber, Gungraun and pinned GitHub Actions.
+  Use gungraun-runner 0.20.1 to run the benchmarks locally.
+
 ## [0.4.0] - 2026-11-25
 
 ### Changed
