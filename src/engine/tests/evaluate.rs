@@ -556,3 +556,73 @@ fn qualified_label_targets_keep_authorization_and_sessions_coherent() {
     );
     assert_eq!(engine.current_version(), before);
 }
+
+#[parameterized(
+    failed_forbid = { "forbid" },
+    failed_permit = { "permit" },
+)]
+fn incomplete_evaluation_cannot_authorize(effect: &str) {
+    let policies = format!(
+        "permit(principal, action, resource);
+         {effect}(principal, action, resource) when {{ context.restricted }};"
+    );
+    let engine = PolicyEngine::new_from_str(&policies).unwrap();
+    let request = user_request("alice", "read", Resource::new("Document", "one").unwrap());
+    let session = engine.session();
+    let context = RequestContext::new();
+    let version = session.version();
+    assert!(matches!(
+        engine.evaluate(&request),
+        Err(PolicyError::EvalError(_))
+    ));
+    assert!(matches!(
+        engine.evaluate_with_diagnostics(&request),
+        Err(PolicyError::EvalError(_))
+    ));
+    assert!(matches!(
+        engine.evaluate_with_context(&request, &context),
+        Err(PolicyError::EvalError(_))
+    ));
+    assert!(matches!(
+        engine.evaluate_with_context_and_diagnostics(&request, &context),
+        Err(PolicyError::EvalError(_))
+    ));
+    assert_eq!(engine.current_version(), version);
+    engine
+        .reload_from_str("permit(principal, action, resource);")
+        .unwrap();
+    assert!(engine.evaluate(&request).unwrap().is_allowed());
+    assert!(matches!(
+        session.evaluate(&request),
+        Err(PolicyError::EvalError(_))
+    ));
+    assert!(matches!(
+        session.evaluate_with_diagnostics(&request),
+        Err(PolicyError::EvalError(_))
+    ));
+    assert!(matches!(
+        session.evaluate_with_context(&request, &context),
+        Err(PolicyError::EvalError(_))
+    ));
+    assert!(matches!(
+        session.evaluate_with_context_and_diagnostics(&request, &context),
+        Err(PolicyError::EvalError(_))
+    ));
+    let complete = context.with_attr("restricted", AttrValue::Bool(false));
+    let decision = session.evaluate_with_context(&request, &complete).unwrap();
+    assert!(decision.is_allowed());
+    assert_eq!(decision.version(), &version);
+}
+
+#[test]
+fn explicit_deny_retains_diagnostics_on_other_policy_errors() {
+    let engine = PolicyEngine::new_from_str(
+        r#"permit(principal, action, resource) when { context.approved };
+           @id("blocked") forbid(principal, action, resource);"#,
+    )
+    .unwrap();
+    let request = user_request("alice", "read", Resource::new("Document", "one").unwrap());
+    let result = engine.evaluate_with_diagnostics(&request).unwrap();
+    assert!(!result.decision().is_allowed());
+    assert_eq!(result.matched_forbid_policy_ids(), ["blocked"]);
+}
