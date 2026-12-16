@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "treetop-core"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "arc-swap",
  "cedar-policy",

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+### Security
+
+- **Breaking change.** Engine and session evaluations now return
+  `PolicyError::EvalError` when Cedar would allow despite a policy evaluation
+  error. Denials retain their version and any requested forbid diagnostics.
+  Supply required attributes, guard optional data with `has` according to the
+  policy's intended behavior, and treat every error as a refusal to authorize.
+  The Rust signatures and serialized decision format are unchanged.
+
 ## [0.4.1] - 2026-12-16
 
 ### Changed

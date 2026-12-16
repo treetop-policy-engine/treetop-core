@@ -2,6 +2,19 @@
 
 Use [Cedar](https://docs.cedarpolicy.com) policies to define and enforce access control policies in your application.
 
+## Incomplete evaluations
+
+Only grant access on an `Ok` decision with `is_allowed()` set to true.
+[Cedar skips policies that error](https://docs.cedarpolicy.com/auth/authorization.html).
+Since 0.5.0, Treetop returns `PolicyError::EvalError` if that would produce
+an allow, even if the error came from a permit. This applies equally to
+sessions and diagnostic evaluations. Denials still return a decision.
+
+Supply all required context and resource attributes. For optional data, make
+the missing case explicit. For example, a rule requiring approval can use
+`forbid(principal, action, resource) unless { context has approved && context.approved };`
+so missing approval denies access.
+
 ## Policy examples
 
 Allow a user to create a host if the host's name matches a specific pattern, the host's IP is within a certain range, and the host has a specific label:

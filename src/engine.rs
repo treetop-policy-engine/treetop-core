@@ -942,7 +942,9 @@ impl<M: ValidationMode> PolicyEngine<M> {
     /// # Returns
     ///
     /// * `Ok(decision)` with [`Decision::is_allowed`] returning `true` if at least one permit policy
-    ///   matches and no forbid policies match, or `false` otherwise
+    ///   matches, no forbid matches and no policy evaluation failed. A deny remains a deny.
+    /// * `Err(PolicyError::EvalError(_))` if Cedar would allow despite a policy error.
+    ///   This applies to all evaluation methods, including sessions and diagnostics.
     /// * `Err(PolicyError)` - If there's an error constructing entities, parsing the request, or during evaluation
     ///
     /// # Examples
@@ -1043,6 +1045,16 @@ impl<M: ValidationMode> PolicyEngine<M> {
             let _authz_span = info_span!("authorize").entered();
             get_authorizer().is_authorized(&prepared.cedar_req, policy_set, &prepared.entities)
         };
+
+        // Cedar skips policies that error. Never report an allow (including
+        // through telemetry) if any policy could not be evaluated.
+        if result.decision() == cedar_policy::Decision::Allow
+            && result.diagnostics().errors().next().is_some()
+        {
+            return Err(PolicyError::EvalError(
+                "cannot authorize because a policy failed to evaluate".into(),
+            ));
+        }
 
         if prepared.timers.debug_enabled {
             debug!(
