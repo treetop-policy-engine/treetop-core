@@ -13,10 +13,10 @@ jobs:
   # standalone reports, not Criterion/Gungraun targets. Run them in policy-scale.yml.
   bench:
     name: PR Bench
-    # Immutable commit behind the v1.4.1 tag.
-    uses: terjekv/rust-pr-bench/.github/workflows/rust-pr-bench.yml@c331e19464518a1b9ea8f35234f6da0c759898a5 # v1.4.1
+    # Immutable commit behind the v1.5.0 tag.
+    uses: terjekv/rust-pr-bench/.github/workflows/rust-pr-bench.yml@7cfb2c17e89b1e8ca6bcb0c2f6f9341721870743 # v1.5.0
     with:
-      action_ref: c331e19464518a1b9ea8f35234f6da0c759898a5
+      action_ref: 7cfb2c17e89b1e8ca6bcb0c2f6f9341721870743
       runs_on: ubuntu-26.04
       backend: all
       benchmarks_json: >-
