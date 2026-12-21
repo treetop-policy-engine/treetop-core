@@ -30,7 +30,7 @@ include = [
 [dependencies]
 arc-swap = "1.9.5"
 # Keep this exact: `BuildInfo::cedar_version` reports the directly linked version.
-cedar-policy = "=4.15.0"
+cedar-policy = "=4.16.0"
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 sha2 = "0.11.3"
 regex = "1.13.2"
