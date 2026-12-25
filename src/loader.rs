@@ -91,10 +91,7 @@ pub(crate) fn precompute_forbid_policy_ids(set: &PolicySet) -> HashMap<PolicyId,
     set.policies()
         .filter(|policy| policy.effect() == Effect::Forbid)
         .map(|policy| {
-            let best_id = policy
-                .annotation("id")
-                .map(ToString::to_string)
-                .unwrap_or_else(|| policy.id().to_string());
+            let best_id = crate::policy_store::display_policy_id(policy).to_owned();
             (policy.id().clone(), best_id)
         })
         .collect()

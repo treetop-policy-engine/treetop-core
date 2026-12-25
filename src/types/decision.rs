@@ -46,7 +46,7 @@ impl PermitPolicy {
 
     /// Returns the ID of the policy if available.
     ///
-    /// IDs should be in annotations > id field in the JSON representation, or an @id line in the literal.
+    /// When constructing metadata, a missing or blank annotation falls back to the Cedar ID.
     pub fn id(&self) -> &str {
         match &self.annotation_id {
             Some(id) => id.as_ref(),
@@ -59,7 +59,7 @@ impl PermitPolicy {
             && let Some(id_value) = annotations.get("id")
             && let Some(id_str) = id_value.as_str()
         {
-            return Some(Arc::from(id_str));
+            return (!id_str.trim().is_empty()).then(|| Arc::from(id_str));
         }
 
         for line in literal.lines() {
@@ -69,7 +69,7 @@ impl PermitPolicy {
                 .and_then(|value| value.strip_suffix(')'))
                 && let Ok(id) = serde_json::from_str::<String>(value.trim())
             {
-                return Some(id.into());
+                return (!id.trim().is_empty()).then(|| id.into());
             }
         }
 
@@ -476,6 +476,13 @@ mod tests {
         let deserialized: PolicyVersion = serde_json::from_value(serialized).unwrap();
         assert_eq!(version, deserialized);
         assert!(version.to_string().contains("generation 7"));
+    }
+
+    #[test]
+    fn blank_literal_annotation_uses_cedar_id() {
+        let policy =
+            PermitPolicy::new(r#"@id("  ")"#.into(), serde_json::json!({}), "cedar".into());
+        assert_eq!(policy.id(), "cedar");
     }
 
     #[test]

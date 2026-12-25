@@ -147,3 +147,32 @@ fn returned_json_outlives_reload_and_engine_without_mutating_old_sessions() {
     edited["effect"] = json!("forbid");
     assert_ne!(PolicyJson::from(edited), **old_json);
 }
+
+#[test]
+fn blank_annotations_use_cedar_ids_without_changing_decisions() {
+    for id in ["", "   ", "\u{2003}"] {
+        let engine = PolicyEngine::new_from_str(&format!(
+            r#"@id("{id}") permit(principal,action,resource);"#
+        ))
+        .unwrap();
+        let session = engine.session();
+        let permit = session.evaluate(&request()).unwrap();
+        assert!(permit.is_allowed());
+        assert_eq!(permit.version(), &session.version());
+        let policy = &permit.permit_policies().unwrap().as_slice()[0];
+        assert_eq!(policy.id(), policy.cedar_id.as_ref());
+        assert_eq!(policy.annotation_id, None);
+        assert_eq!(policy.json.to_value()["annotations"]["id"], id);
+
+        engine
+            .reload_from_str(&format!(
+                r#"@id("{id}") forbid(principal,action,resource);"#
+            ))
+            .unwrap();
+        let denied = engine.evaluate_with_diagnostics(&request()).unwrap();
+        assert!(!denied.decision().is_allowed());
+        assert_eq!(denied.decision().version(), &engine.current_version());
+        assert_eq!(denied.matched_forbid_policy_ids(), ["policy0"]);
+        assert!(session.evaluate(&request()).unwrap().is_allowed());
+    }
+}

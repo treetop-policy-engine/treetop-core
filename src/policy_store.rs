@@ -434,7 +434,7 @@ pub(crate) enum ExplicitPolicyStore {
 pub(crate) fn display_policy_id(policy: &Policy) -> &str {
     policy
         .annotation("id")
-        .filter(|id| !id.is_empty())
+        .filter(|id| !id.trim().is_empty())
         .unwrap_or_else(|| policy.id().as_ref())
 }
 

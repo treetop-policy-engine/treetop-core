@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Blank or whitespace-only `@id` annotations now fall back to Cedar's
+  internal ID for permit metadata and forbid diagnostics. The original
+  policy JSON and decision are unchanged. Use a nonblank `@id` for a
+  stable identifier across policy edits.
+
 ## [0.5.0] - 2026-12-16
 
 ### Security
