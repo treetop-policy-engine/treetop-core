@@ -392,6 +392,12 @@ fn collect_expr_references(expression: &Expr, references: &mut Vec<String>) {
             collect_expr_references(left, references);
             collect_expr_references(right, references);
         }
+        Expr::VariadicOp { left, rights, .. } => {
+            collect_expr_references(left, references);
+            for right in rights {
+                collect_expr_references(right, references);
+            }
+        }
         Expr::Is {
             expr,
             entity_type,

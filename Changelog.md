@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Breaking change.** Scoped engines now consider the receiver and every
+  argument of multi-range `isInRange` expressions during policy placement.
+  Cross-store references in local policies now fail loading and reload.
+  Split affected policies by store. Mark a policy global only if it should
+  run in every store. Monolithic engines are unchanged.
+
+### Changed
+
+- Skip duplicate ID tracking when listing policies in a single set and
+  borrow IDs when deduplicating global copies across stores.
+- Pin rust-pr-bench 1.5.1 for scoped report permissions and safer checkouts.
+
 ### Fixed
 
 - Blank or whitespace-only `@id` annotations now fall back to Cedar's
