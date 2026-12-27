@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Read parsed annotations once during store assignment without reparsing
+  annotation names. Generated IDs remain display-only.
 - Skip duplicate ID tracking when listing policies in a single set and
   borrow IDs when deduplicating global copies across stores.
 - Pin rust-pr-bench 1.5.1 for scoped report permissions and safer checkouts.

@@ -293,6 +293,27 @@ fn missing_registered_global_policy_rejects_load() {
 }
 
 #[test]
+fn generated_display_id_cannot_satisfy_a_global_registration() {
+    for annotation in ["", r#"@id("   ")"#] {
+        let text = format!(
+            r#"{annotation} @description("read") permit (principal, action == DNS::Action::"read", resource);"#
+        );
+        let parsed = crate::compile_policy(&text).unwrap();
+        let generated_id = parsed.policies().next().unwrap().id().to_string();
+        let layout = PolicyStoreLayout::new([PolicyStoreConfig::new("dns", "DNS").unwrap()])
+            .unwrap()
+            .with_global_policy_ids([generated_id])
+            .unwrap();
+
+        assert!(matches!(
+            PolicyEngine::new_from_str_with_policy_stores(&text, layout),
+            Err(PolicyError::PolicyStoreConfigError(message))
+                if message.contains("global policy IDs were not found")
+        ));
+    }
+}
+
+#[test]
 fn registered_global_policy_cannot_have_local_annotation() {
     let policy = r#"
         @id("conflicting-global")
