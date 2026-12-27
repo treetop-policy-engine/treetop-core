@@ -234,9 +234,9 @@ impl PolicyStoreLayout {
 
     pub(crate) fn explicit_policy_store(
         &self,
-        policy: &Policy,
+        annotations: &PolicyAnnotations<'_>,
     ) -> Result<Option<ExplicitPolicyStore>, PolicyError> {
-        let Some(value) = policy.annotation(POLICY_STORE_ANNOTATION) else {
+        let Some(value) = annotations.store else {
             return Ok(None);
         };
         if value == "*" {
@@ -245,7 +245,7 @@ impl PolicyStoreLayout {
         let store_index = self.store_index_by_id(value).ok_or_else(|| {
             PolicyError::PolicyStoreConfigError(format!(
                 "policy '{}' names unknown policy store '{value}' in @{POLICY_STORE_ANNOTATION}",
-                display_policy_id(policy)
+                annotations.display_id()
             ))
         })?;
         Ok(Some(ExplicitPolicyStore::Store(store_index)))
@@ -437,11 +437,45 @@ pub(crate) enum ExplicitPolicyStore {
     Store(usize),
 }
 
+/// Only a declared ID can register a global rule. Cedar's generated ID is
+/// a fallback for display and must never affect placement.
+pub(crate) struct PolicyAnnotations<'a> {
+    declared_id: Option<&'a str>,
+    cedar_id: &'a str,
+    store: Option<&'a str>,
+}
+
+impl<'a> PolicyAnnotations<'a> {
+    pub(crate) fn read(policy: &'a Policy) -> Self {
+        // Cedar's single-key accessor parses the key on every lookup.
+        let mut declared_id = None;
+        let mut store = None;
+        for (key, value) in policy.annotations() {
+            match key {
+                "id" if !value.trim().is_empty() => declared_id = Some(value),
+                POLICY_STORE_ANNOTATION => store = Some(value),
+                _ => {}
+            }
+        }
+        Self {
+            declared_id,
+            cedar_id: policy.id().as_ref(),
+            store,
+        }
+    }
+
+    pub(crate) fn display_id(&self) -> &'a str {
+        self.declared_id.unwrap_or(self.cedar_id)
+    }
+
+    pub(crate) fn registered_global(&self, layout: &PolicyStoreLayout) -> bool {
+        self.declared_id
+            .is_some_and(|id| layout.global_policy_ids().contains(id))
+    }
+}
+
 pub(crate) fn display_policy_id(policy: &Policy) -> &str {
-    policy
-        .annotation("id")
-        .filter(|id| !id.trim().is_empty())
-        .unwrap_or_else(|| policy.id().as_ref())
+    PolicyAnnotations::read(policy).display_id()
 }
 
 #[cfg(test)]

@@ -12,7 +12,7 @@ use crate::policy_match::{
     action_match_reason, matches_effect, principal_match_reason, resource_match_reason,
 };
 use crate::policy_store::{
-    ExplicitPolicyStore, PolicyStoreId, PolicyStoreLayout, display_policy_id,
+    ExplicitPolicyStore, PolicyAnnotations, PolicyStoreId, PolicyStoreLayout,
 };
 use crate::query::{ActionQuery, PrincipalQuery, ResourceQuery};
 use crate::timers::PhaseTimer;
@@ -272,15 +272,14 @@ fn partition_policy_set(
     let mut found_global_policy_ids = HashSet::new();
 
     for policy in source.policies() {
-        let display_id = display_policy_id(policy);
-        let registered_global = policy
-            .annotation("id")
-            .is_some_and(|id| layout.global_policy_ids().contains(id));
+        let annotations = PolicyAnnotations::read(policy);
+        let display_id = annotations.display_id();
+        let registered_global = annotations.registered_global(&layout);
         if registered_global {
             found_global_policy_ids.insert(display_id.to_string());
         }
 
-        let explicit = layout.explicit_policy_store(policy)?;
+        let explicit = layout.explicit_policy_store(&annotations)?;
         if registered_global
             && let Some(ExplicitPolicyStore::Store(store_index)) = explicit.as_ref()
         {
