@@ -169,6 +169,52 @@ fn condition_referencing_another_store_is_rejected() {
 }
 
 #[test]
+fn variadic_ip_conditions_cannot_hide_a_cross_store_reference() {
+    let engine =
+        PolicyEngine::new_from_str_with_policy_stores(SCOPED_POLICIES, store_layout()).unwrap();
+    let session = engine.session();
+    let read = request("alice", "DNS", "DNS::Record");
+    let ip = r#"ip("192.0.2.1")"#;
+    let foreign = r#"(if principal is WWW::User then ip("192.0.2.2") else ip("192.0.2.3"))"#;
+    for (receiver, first, last) in [(foreign, ip, ip), (ip, foreign, ip), (ip, ip, foreign)] {
+        let replacement = format!(
+            r#"{SCOPED_POLICIES}
+            forbid(principal, action == DNS::Action::"read", resource)
+            unless {{ {receiver}.isInRange({first}, {last}) }};"#
+        );
+        assert!(matches!(
+            engine.reload_from_str(&replacement),
+            Err(PolicyError::PolicyStoreConfigError(message)) if message.contains("spans multiple policy stores")
+        ));
+        assert_eq!(engine.current_version(), session.version());
+        assert_allow(&engine.evaluate(&read).unwrap());
+        assert_allow(&session.evaluate(&read).unwrap());
+    }
+}
+
+#[test]
+fn variadic_ip_condition_can_identify_a_single_store() {
+    let source = format!(
+        r#"{SCOPED_POLICIES}
+        forbid(principal, action, resource) when {{
+            ip("192.0.2.1").isInRange(ip("198.51.100.0/24"),
+                if resource is DNS::Record then ip("192.0.2.0/24") else ip("203.0.113.0/24"))
+        }};"#
+    );
+    let engine = PolicyEngine::new_from_str_with_policy_stores(&source, store_layout()).unwrap();
+    assert_deny(
+        &engine
+            .evaluate(&request("alice", "DNS", "DNS::Record"))
+            .unwrap(),
+    );
+    assert_allow(
+        &engine
+            .evaluate(&request("alice", "WWW", "WWW::Page"))
+            .unwrap(),
+    );
+}
+
+#[test]
 fn annotation_assigns_unscoped_policy() {
     let policy = r#"
         @id("dns.explicit")
@@ -305,6 +351,29 @@ fn administrative_policy_views_deduplicate_global_policies() {
         )
         .unwrap();
     assert_eq!(listed.policies().len(), 1);
+}
+
+#[test]
+fn listing_keeps_the_same_local_and_global_matches_across_store_layouts() {
+    let source = format!(
+        r#"{SCOPED_POLICIES}
+        @treetop_store("*") forbid(principal, action, resource);"#
+    );
+    let mono = PolicyEngine::new_from_str(&source).unwrap();
+    let scoped = PolicyEngine::new_from_str_with_policy_stores(&source, store_layout()).unwrap();
+    let query = request("alice", "DNS", "DNS::Record");
+    for (effect, expected) in [
+        (PolicyEffectFilter::Any, 2),
+        (PolicyEffectFilter::Permit, 1),
+    ] {
+        let reference = mono.list_policies_with_effect(&query, effect).unwrap();
+        let listed = scoped.list_policies_with_effect(&query, effect).unwrap();
+        assert_eq!(listed.policies().len(), expected);
+        assert_eq!(listed.matches(), reference.matches());
+        assert_eq!(listed.policies_by_name(), reference.policies_by_name());
+        assert_eq!(listed.candidate_actions(), reference.candidate_actions());
+    }
+    assert_eq!(scoped.policies().len(), 4);
 }
 
 #[test]

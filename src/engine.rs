@@ -105,22 +105,6 @@ enum PolicySets {
     },
 }
 
-enum PolicySetIter<'a> {
-    Monolithic(std::iter::Once<&'a PolicySet>),
-    Scoped(std::slice::Iter<'a, PolicySet>),
-}
-
-impl<'a> Iterator for PolicySetIter<'a> {
-    type Item = &'a PolicySet;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        match self {
-            Self::Monolithic(iter) => iter.next(),
-            Self::Scoped(iter) => iter.next(),
-        }
-    }
-}
-
 impl PolicySets {
     fn layout(&self) -> Option<&PolicyStoreLayout> {
         match self {
@@ -144,11 +128,20 @@ impl PolicySets {
         }
     }
 
-    fn iter(&self) -> PolicySetIter<'_> {
+    fn iter(&self) -> std::slice::Iter<'_, PolicySet> {
         match self {
-            Self::Monolithic(set) => PolicySetIter::Monolithic(std::iter::once(set)),
-            Self::Scoped { stores, .. } => PolicySetIter::Scoped(stores.iter()),
+            Self::Monolithic(set) => std::slice::from_ref(set.as_ref()).iter(),
+            Self::Scoped { stores, .. } => stores.iter(),
         }
+    }
+
+    fn unique_policies(&self) -> impl Iterator<Item = &Policy> {
+        let sets = self.iter();
+        // Cedar already enforces unique IDs within each set. Only global
+        // policies copied into multiple stores can appear more than once.
+        let mut seen = (sets.len() > 1).then(HashSet::new);
+        sets.flat_map(PolicySet::policies)
+            .filter(move |policy| seen.as_mut().is_none_or(|ids| ids.insert(policy.id())))
     }
 
     fn store_ids(&self) -> Option<Vec<PolicyStoreId>> {
@@ -1322,44 +1315,38 @@ impl<M: ValidationMode> PolicyEngine<M> {
         let snapshot = self.current_snapshot();
         let resource_query = resource.map(ResourceQuery::from_resource);
         let mut matching_policies: Vec<(Policy, Vec<PolicyMatchReason>)> = Vec::new();
-        let mut seen_policy_ids = HashSet::new();
 
-        for set in snapshot.sets.iter() {
-            for policy in set.policies() {
-                if !seen_policy_ids.insert(policy.id().clone()) {
-                    continue;
-                }
-                if !matches_effect(policy.effect(), effect_filter) {
-                    continue;
-                }
-
-                let Some(principal_reason) =
-                    principal_match_reason(policy.principal_constraint(), principal)
-                else {
-                    continue;
-                };
-
-                let Some(action_reason) = action_match_reason(policy.action_constraint(), action)
-                else {
-                    continue;
-                };
-
-                let Some(resource_reason) =
-                    resource_match_reason(policy.resource_constraint(), resource_query.as_ref())
-                else {
-                    continue;
-                };
-
-                let mut reasons = vec![principal_reason];
-                if let Some(action_reason) = action_reason {
-                    reasons.push(action_reason);
-                }
-                if let Some(resource_reason) = resource_reason {
-                    reasons.push(resource_reason);
-                }
-
-                matching_policies.push((policy.clone(), reasons));
+        for policy in snapshot.sets.unique_policies() {
+            if !matches_effect(policy.effect(), effect_filter) {
+                continue;
             }
+
+            let Some(principal_reason) =
+                principal_match_reason(policy.principal_constraint(), principal)
+            else {
+                continue;
+            };
+
+            let Some(action_reason) = action_match_reason(policy.action_constraint(), action)
+            else {
+                continue;
+            };
+
+            let Some(resource_reason) =
+                resource_match_reason(policy.resource_constraint(), resource_query.as_ref())
+            else {
+                continue;
+            };
+
+            let mut reasons = vec![principal_reason];
+            if let Some(action_reason) = action_reason {
+                reasons.push(action_reason);
+            }
+            if let Some(resource_reason) = resource_reason {
+                reasons.push(resource_reason);
+            }
+
+            matching_policies.push((policy.clone(), reasons));
         }
 
         Ok(PolicyCandidates::new_with_matches(
@@ -1374,14 +1361,7 @@ impl<M: ValidationMode> PolicyEngine<M> {
         match &snapshot.sets {
             PolicySets::Monolithic(set) => set.policies().cloned().collect(),
             PolicySets::Scoped { .. } => {
-                let mut seen_policy_ids = HashSet::new();
-                let mut policies = snapshot
-                    .sets
-                    .iter()
-                    .flat_map(PolicySet::policies)
-                    .filter(|policy| seen_policy_ids.insert(policy.id().clone()))
-                    .cloned()
-                    .collect::<Vec<_>>();
+                let mut policies = snapshot.sets.unique_policies().cloned().collect::<Vec<_>>();
                 policies.sort_by(|left, right| left.id().cmp(right.id()));
                 policies
             }

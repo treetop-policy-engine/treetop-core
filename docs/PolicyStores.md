@@ -72,6 +72,11 @@ resource, `when`, and `unless` references and applies these rules:
 | `@treetop_store("*")` | Every store |
 | `@id` registered by `with_global_policy_ids` | Every store |
 
+Namespace inference includes all operands of Cedar conditions, including
+the receiver and every range of a multi-range `isInRange` call. When
+upgrading, split local policies whose conditions reference multiple stores.
+Use a global assignment only for policies intended to run in every store.
+
 An explicit local assignment is primarily for policies whose scope is otherwise
 unconstrained:
 
